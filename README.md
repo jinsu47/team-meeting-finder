@@ -81,34 +81,3 @@
 ## AI 도구 활용
 
 OpenAI의 ChatGPT(Codex)를 활용해 화면과 집계 로직을 구현하고, 확인할 테스트 사례와 문서를 정리했다.
-
-## Docker로 실행
-
-Docker와 Compose가 설치된 환경에서 프로젝트 폴더를 열고 아래 명령을 실행한다.
-
-```text
-docker compose up -d --build
-```
-
-[로컬 웹앱](http://127.0.0.1:8780)을 열면 회의 목록이 바로 표시된다. 호스트 포트를 변경하려면 `MEETING_PORT` 환경 변수를 사용한다.
-
-## Cloudflare로 접속
-
-### 임시 공개 주소
-
-```text
-docker compose --profile quick up -d --build
-docker compose logs tunnel-quick
-```
-
-로그에 나타난 trycloudflare.com 주소를 브라우저로 연다. 임시 주소는 터널이 실행 중일 때 유효하며, 터널을 새로 시작하면 주소가 바뀔 수 있다. [Cloudflare Quick Tunnels 문서](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-
-### 고정 도메인
-
-Cloudflare에 연결한 도메인이 있다면 대시보드의 **Networking → Tunnels**에서 원격 관리 터널을 만든다. 공개 호스트 이름의 서비스 유형은 **HTTP**, 대상은 `app:8080`으로 설정한다. 터널 토큰을 `private/cloudflare-token.txt`에 한 줄로 저장한다. `private/`은 Git과 Docker 이미지에서 제외한다. [Cloudflare Tunnel 설정 문서](https://developers.cloudflare.com/tunnel/get-started/)
-
-```text
-docker compose -f compose.yaml -f compose.cloudflare.yaml up -d --build
-```
-
-Docker 앱과 터널 컨테이너가 실행 중이면 공개 주소에서 회의 목록이 바로 열린다. 회의 데이터는 접속 주소별로 각 브라우저에 저장되므로, 로컬 파일과 공개 주소에서 처음 열리는 회의 목록은 각각 별개다.
