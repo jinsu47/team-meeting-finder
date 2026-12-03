@@ -14,7 +14,7 @@
 ### 빠른 시연
 
 1. GitHub 저장소에서 Code를 누르고 Download ZIP을 선택한 뒤 압축을 푼다.
-2. 압축을 푼 폴더에서 index.html을 브라우저로 연다. 설치나 로그인 없이 실행할 수 있다.
+2. 압축을 푼 폴더에서 index.html을 브라우저로 열면 회의 목록이 바로 표시된다.
 3. 예시 회의 만들기를 누른다. 팀원 4명의 일정이 입력된 회의가 열리고, 목요일 18:30–19:00에 4명 모두 참석할 수 있다는 결과가 표시된다.
 
 ### 새 회의의 시간 정하기
@@ -28,27 +28,13 @@
 
 ## Docker로 실행
 
-Docker와 Compose가 설치된 환경에서 프로젝트 폴더를 연다. 다른 환경에서 로그인 정보를 처음 준비할 때는 Node.js 24와 PowerShell 7로 아래 명령을 실행한다. 생성된 `private/auth.json`에는 아이디와 비밀번호 검증용 해시가 저장된다. 비밀번호를 변경하려면 `set-auth.mjs`에 `--replace`를 추가하고 아래 실행 명령을 다시 적용한다.
-
-```powershell
-$meetingUsername = Read-Host '로그인 아이디'
-$meetingPassword = Read-Host '로그인 비밀번호' -AsSecureString
-try {
-    @{
-        username = $meetingUsername
-        password = [Net.NetworkCredential]::new('', $meetingPassword).Password
-    } | ConvertTo-Json -Compress | node ./scripts/set-auth.mjs
-} finally {
-    $meetingPassword.Dispose()
-    Remove-Variable meetingUsername, meetingPassword
-}
-```
+Docker와 Compose가 설치된 환경에서 프로젝트 폴더를 열고 아래 명령을 실행한다.
 
 ```text
 docker compose up -d --build
 ```
 
-[로컬 로그인 화면](http://127.0.0.1:8780)에서 접속할 수 있다. 실행 중 비밀번호를 변경했다면 `docker compose up -d --force-recreate app`으로 새 시크릿 파일을 마운트한다. 호스트 포트를 변경하려면 `MEETING_PORT` 환경 변수를 사용한다.
+[로컬 웹앱](http://127.0.0.1:8780)을 열면 회의 목록이 바로 표시된다. 호스트 포트를 변경하려면 `MEETING_PORT` 환경 변수를 사용한다.
 
 ## Cloudflare로 접속
 
@@ -59,7 +45,7 @@ docker compose --profile quick up -d --build
 docker compose logs tunnel-quick
 ```
 
-로그에 나타난 `https://…trycloudflare.com` 주소에서 로그인한다. 임시 주소는 터널이 실행 중일 때 유효하며, 터널을 새로 시작하면 주소가 바뀔 수 있다. [Cloudflare Quick Tunnels 문서](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+로그에 나타난 trycloudflare.com 주소를 브라우저로 연다. 임시 주소는 터널이 실행 중일 때 유효하며, 터널을 새로 시작하면 주소가 바뀔 수 있다. [Cloudflare Quick Tunnels 문서](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
 ### 고정 도메인
 
@@ -69,7 +55,7 @@ Cloudflare에 연결한 도메인이 있다면 대시보드의 **Networking → 
 docker compose -f compose.yaml -f compose.cloudflare.yaml up -d --build
 ```
 
-공개 주소를 사용하려면 Docker 앱과 터널 컨테이너를 실행 상태로 유지한다. 회의 데이터는 접속 주소별로 각 브라우저에 저장되므로, 로컬 파일과 공개 주소에서 처음 열리는 회의 목록은 각각 별개다.
+Docker 앱과 터널 컨테이너가 실행 중이면 공개 주소에서 회의 목록이 바로 열린다. 회의 데이터는 접속 주소별로 각 브라우저에 저장되므로, 로컬 파일과 공개 주소에서 처음 열리는 회의 목록은 각각 별개다.
 
 ## 시스템 처리 흐름도
 
@@ -83,7 +69,7 @@ docker compose -f compose.yaml -f compose.cloudflare.yaml up -d --build
 
 ![저장된 회의 카드와 회의 만들기가 표시된 회의 목록](docs/demo-meetings.png)
 
-**예시 회의 만들기**를 누르면 민지, 서준, 지우, 현우의 가능 시간이 입력된 예시 회의가 추가된다. 상세 화면의 시간표가 저녁 시간대로 이동하고, 결과에서 ‘목요일 18:30~19:00’에 네 명 모두 참석 가능한 것을 확인할 수 있다.
+**예시 회의 만들기**를 누르면 민지, 서준, 지우, 현우의 가능 시간이 입력된 예시 회의가 추가된다. 상세 화면의 시간표가 저녁 시간대로 이동하고, 결과에서 목요일 18:30~19:00에 네 명 모두 참석 가능한 것을 확인할 수 있다.
 
 ![목요일 18시 30분에 팀원 4명 모두 참석 가능한 화면](docs/demo-full.png)
 
@@ -110,9 +96,7 @@ docker compose -f compose.yaml -f compose.cloudflare.yaml up -d --build
 | 파일 | 역할 |
 | --- | --- |
 | `index.html` | 회의 목록, 시간표, 결과 화면 |
-| `login.html`, `login.css` | 호스팅 접속 시 보이는 로그인 폼 |
-| `server.mjs` | 로그인 검증, 세션, 앱 파일 제공 |
-| `scripts/set-auth.mjs` | 브라우저 로그인 계정의 검증용 파일 생성 |
+| `server.mjs` | Docker에서 앱 화면과 정적 파일 제공 |
 | `styles.css` | 화면 스타일과 반응형 레이아웃 |
 | `app.js` | 회의 목록과 상세 화면, 시간표 입력과 결과 갱신 |
 | `meeting-store.js` | 회의별 브라우저 저장 및 불러오기 |
