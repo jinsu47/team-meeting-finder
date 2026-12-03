@@ -48,10 +48,15 @@
       return null;
     }
 
-    if (!isValidRecord(record) || key !== meetingPrefix + record.id) {
+    if (key !== meetingPrefix + record?.id) {
       return null;
     }
 
+    return fromRecord(record);
+  }
+
+  function fromRecord(record) {
+    if (!isValidRecord(record)) return null;
     return {
       id: record.id,
       name: record.name,
@@ -60,6 +65,19 @@
         id,
         name,
         slots: new Set(slots),
+      })),
+    };
+  }
+
+  function toRecord(meeting) {
+    return {
+      id: meeting.id,
+      name: meeting.name,
+      createdAt: meeting.createdAt,
+      members: meeting.members.map(({ id, name, slots }) => ({
+        id,
+        name,
+        slots: slots instanceof Set ? [...slots] : null,
       })),
     };
   }
@@ -85,16 +103,7 @@
 
   function save(meeting) {
     try {
-      const record = {
-        id: meeting.id,
-        name: meeting.name,
-        createdAt: meeting.createdAt,
-        members: meeting.members.map(({ id, name, slots }) => ({
-          id,
-          name,
-          slots: slots instanceof Set ? [...slots] : null,
-        })),
-      };
+      const record = toRecord(meeting);
       if (!isValidRecord(record)) return false;
 
       globalThis.localStorage.setItem(meetingPrefix + record.id, JSON.stringify(record));
@@ -115,7 +124,7 @@
     }
   }
 
-  const store = { loadAll, save, remove };
+  const store = { loadAll, save, remove, toRecord, fromRecord };
   if (typeof module === "object" && module.exports) {
     module.exports = store;
   } else {

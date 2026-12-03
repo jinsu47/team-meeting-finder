@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="styles.css">
     <script src="scheduler.js" defer></script>
     <script src="meeting-store.js" defer></script>
+    <script src="shared-meeting-store.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -24,6 +25,10 @@
     </header>
 
     <main class="shell">
+      <p class="sharing-notice" id="sharing-notice" hidden>
+        이 주소에 접속한 사람은 공유 회의와 팀원 일정을 보고 수정할 수 있어요.
+        <span id="save-status" role="status"></span>
+      </p>
       <p class="storage-notice" id="storage-notice" role="status" hidden>이 브라우저에서 변경을 저장하지 못했어요. 현재 페이지에서는 계속 편집할 수 있어요.</p>
 
       <section class="meeting-directory" id="meeting-directory" aria-labelledby="directory-title">
@@ -37,7 +42,7 @@
             <h2 id="create-title">새 회의</h2>
             <form class="meeting-create-form" id="meeting-create-form">
               <label class="sr-only" for="meeting-name">회의 이름</label>
-              <input class="meeting-name-input" id="meeting-name" type="text" placeholder="회의 이름 입력" autocomplete="off" required aria-describedby="meeting-create-error">
+              <input class="meeting-name-input" id="meeting-name" type="text" placeholder="회의 이름 입력" maxlength="100" autocomplete="off" required aria-describedby="meeting-create-error">
               <button class="button button-primary" type="submit">회의 만들기</button>
             </form>
             <p class="form-error" id="meeting-create-error" role="status" hidden></p>
@@ -51,6 +56,11 @@
           </div>
           <p class="meeting-empty panel" id="meeting-empty">회의를 만들면 이곳에 회의 카드가 표시돼요.</p>
           <ul class="meeting-list" id="meeting-list" aria-label="회의 목록"></ul>
+        </section>
+        <section class="panel local-meetings" id="local-meetings" aria-labelledby="local-meetings-title" hidden>
+          <h2 id="local-meetings-title">이 브라우저에 저장된 회의</h2>
+          <p>공유할 회의를 선택해 복사하세요. 원본은 이 브라우저에 남아요.</p>
+          <ul id="local-meeting-list"></ul>
         </section>
       </section>
 
@@ -77,7 +87,7 @@
           <ul class="member-list" id="members" aria-label="팀원 목록"></ul>
           <form id="member-form" class="member-form">
             <label class="sr-only" for="member-name">팀원 이름</label>
-            <input id="member-name" type="text" placeholder="팀원 이름" autocomplete="off" required aria-describedby="member-error">
+            <input id="member-name" type="text" placeholder="팀원 이름" maxlength="100" autocomplete="off" required aria-describedby="member-error">
             <button class="button button-add" type="submit" aria-label="팀원 추가">추가</button>
           </form>
           <p id="member-error" class="form-error" role="status" hidden></p>
@@ -116,7 +126,7 @@
         <form id="rename-form">
           <h2 id="rename-title">회의 이름 변경</h2>
           <label class="sr-only" for="rename-input">새 회의 이름</label>
-          <input class="meeting-name-input" id="rename-input" type="text" autocomplete="off" required aria-describedby="rename-error">
+          <input class="meeting-name-input" id="rename-input" type="text" maxlength="100" autocomplete="off" required aria-describedby="rename-error">
           <p class="form-error" id="rename-error" role="status" hidden></p>
           <div class="dialog-actions">
             <button class="button button-secondary" id="cancel-rename" type="button">취소</button>

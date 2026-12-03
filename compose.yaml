@@ -8,6 +8,8 @@ services:
       TRUST_CLOUDFLARE: "1"
     ports:
       - "127.0.0.1:${MEETING_PORT:-8780}:8080"
+    volumes:
+      - meeting-data:/app/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
@@ -22,3 +24,6 @@ services:
     depends_on:
       app:
         condition: service_healthy
+
+volumes:
+  meeting-data:

@@ -1,5 +1,6 @@
 .git
 private/
+data/
 .env
 .env.*
 docs/

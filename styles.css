@@ -289,6 +289,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, .calendar-scroll:foc
   font-size: .875rem;
 }
 
+.sharing-notice {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.local-meetings { margin-top: 32px; }
+.local-meetings p { margin-top: 6px; color: var(--muted); }
+.local-meetings ul { margin: 14px 0 0; padding: 0; list-style: none; }
+.local-meetings li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.local-meetings li span { flex: 1; overflow-wrap: anywhere; }
+
 .meeting-back {
   display: inline-flex;
   align-items: center;

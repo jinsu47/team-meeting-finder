@@ -27,6 +27,7 @@ const meetingName = document.getElementById("meeting-name");
 const createError = document.getElementById("meeting-create-error");
 const demoButton = document.getElementById("load-demo");
 const storageNotice = document.getElementById("storage-notice");
+const saveStatus = document.getElementById("save-status");
 const renameDialog = document.getElementById("rename-dialog");
 const renameInput = document.getElementById("rename-input");
 const renameError = document.getElementById("rename-error");
@@ -44,9 +45,24 @@ const findButton = document.getElementById("find-meeting");
 const results = document.getElementById("results");
 const appStatus = document.getElementById("app-status");
 
-const stored = MeetingStore.loadAll();
-const meetings = stored.meetings;
-storageNotice.hidden = stored.available;
+const sharedMode = location.protocol === "https:" || location.protocol === "http:";
+const localStore = MeetingStore.loadAll();
+const copied = new Set();
+const localMeetingsSection = document.getElementById("local-meetings");
+const localMeetingList = document.getElementById("local-meeting-list");
+let meetings = sharedMode ? [] : localStore.meetings;
+let ready = false;
+let refreshing = false;
+let syncFailed = false;
+let pendingWrites = 0;
+let writeGeneration = 0;
+let writeQueue = Promise.resolve();
+let writeError = null;
+let writeNotice = "";
+
+document.getElementById("sharing-notice").hidden = !sharedMode;
+if (sharedMode) updateSyncNotice();
+else storageNotice.hidden = localStore.available;
 let currentMeeting = null;
 let members = [];
 let nextMemberId = 0;
@@ -124,7 +140,9 @@ function renderMembers() {
 }
 
 function removeMember(member) {
+  if (!canEdit()) return;
   const index = members.indexOf(member);
+  if (index < 0) return;
   members.splice(index, 1);
   const nextMember = members[index] ?? members[index - 1];
   if (selectedMemberId === member.id) {
@@ -223,6 +241,7 @@ function renderSlotInspector() {
 }
 
 function applyAvailability(member, buttons, isAvailable) {
+  if (!canEdit()) return;
   for (const button of buttons) {
     const slotId = button.dataset.slot;
     if (isAvailable) {
@@ -352,12 +371,105 @@ function setInputError(input, error, message = "") {
   }
 }
 
+function updateSyncNotice() {
+  const message = syncFailed
+    ? "공유 회의를 불러오지 못했어요. 연결이 복구되면 다시 동기화합니다."
+    : ready ? writeNotice : "공유 회의를 불러오고 있어요.";
+  if (storageNotice.textContent !== message) storageNotice.textContent = message;
+  storageNotice.hidden = !message;
+}
+
+function canEdit() {
+  return !sharedMode || (ready && !syncFailed && !writeError);
+}
+
+function describeWriteError(error) {
+  switch (error.message) {
+    case "conflict":
+    case "not_found":
+      return "다른 세션에서 회의를 먼저 변경했어요. 최신 내용에서 이번 변경을 다시 입력해 주세요.";
+    case "duplicate_name":
+      return "다른 회의에서 같은 이름을 쓰고 있어요. 다른 이름으로 다시 시도해 주세요.";
+    case "capacity":
+      return "공유 회의는 최대 200개까지 저장할 수 있어요.";
+    case "invalid_meeting":
+    case "too_large":
+      return "변경을 저장할 수 없어요. 이름 길이와 팀원 수를 확인해 주세요.";
+    default:
+      return "서버가 변경을 저장했는지 확인하지 못했어요. 최신 내용을 다시 불러옵니다.";
+  }
+}
+
+function queueWrite(action) {
+  if (pendingWrites === 0) saveStatus.textContent = "변경사항을 저장하고 있어요.";
+  pendingWrites++;
+  writeGeneration++;
+  const result = writeQueue.then(async () => {
+    if (writeError) return false;
+    try {
+      await action();
+      writeNotice = "";
+      updateSyncNotice();
+      return true;
+    } catch (error) {
+      writeError = error;
+      writeNotice = describeWriteError(error);
+      updateSyncNotice();
+      return false;
+    }
+  });
+  writeQueue = result.then(() => {
+    pendingWrites--;
+    if (pendingWrites === 0) {
+      saveStatus.textContent = "";
+      if (writeError) void refreshShared();
+    }
+  });
+  return result;
+}
+
 function persistMeeting(meeting = currentMeeting) {
-  if (!MeetingStore.save(meeting)) storageNotice.hidden = false;
+  if (!sharedMode) {
+    const saved = MeetingStore.save(meeting);
+    if (!saved) storageNotice.hidden = false;
+    return Promise.resolve(saved);
+  }
+  const record = MeetingStore.toRecord(meeting);
+  return queueWrite(async () => {
+    const saved = await SharedMeetingStore.save(record, meeting.version ?? 0);
+    meeting.version = saved.version;
+  });
 }
 
 function meetingUrl(meeting) {
   return `#meeting/${meeting.id}`;
+}
+
+function renderLocalMeetings() {
+  if (!sharedMode) return;
+  localMeetingsSection.hidden = localStore.meetings.length === 0;
+  localMeetingList.replaceChildren();
+  for (const meeting of localStore.meetings) {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = meeting.name;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button button-secondary";
+    button.disabled = copied.has(meeting.id) || !canEdit();
+    button.textContent = copied.has(meeting.id) ? "공유에 복사됨" : "공유 목록에 복사";
+    button.setAttribute("aria-label", `${meeting.name} ${button.textContent}`);
+    button.addEventListener("click", async () => {
+      if (!canEdit() || !window.confirm(`‘${meeting.name}’ 회의의 팀원과 가능 시간을 이 주소에 접속한 사람들과 공유할까요?`)) return;
+      const participants = meeting.members.map(({ id, name, slots }) => ({ id, name, slots: new Set(slots) }));
+      if (await createMeeting(uniqueMeetingName(meeting.name), participants)) {
+        copied.add(meeting.id);
+        renderLocalMeetings();
+      }
+    });
+    row.append(name, button);
+    localMeetingList.append(row);
+  }
 }
 
 function renderDirectory() {
@@ -400,6 +512,7 @@ function renderDirectory() {
     item.append(card);
     meetingList.append(item);
   }
+  renderLocalMeetings();
 }
 
 function updateMeetingTitle() {
@@ -418,7 +531,7 @@ function renderRoute(moveFocus = false) {
 
   if (currentMeeting) {
     members = currentMeeting.members;
-    nextMemberId = members.reduce((nextId, member) => Math.max(nextId, member.id + 1), 0);
+    updateNextMemberId();
     selectedMemberId = null;
     hasSearched = members.some((member) => member.slots.size > 0);
     memberName.value = "";
@@ -445,8 +558,78 @@ function renderRoute(moveFocus = false) {
   }
 }
 
+function updateNextMemberId() {
+  nextMemberId = members.reduce((nextId, member) => Math.max(nextId, member.id + 1), 0);
+}
+
+function applySharedSnapshot(snapshot, force) {
+  const next = snapshot.find((meeting) => meetingUrl(meeting) === window.location.hash);
+  const unchanged = snapshot.length === meetings.length && snapshot.every((meeting, index) => (
+    meeting.id === meetings[index].id && meeting.version === meetings[index].version
+  ));
+  if (unchanged && !force) return;
+
+  const previous = currentMeeting;
+  if (!force && previous && next?.id === previous.id && next.version === previous.version) {
+    meetings = snapshot.map((meeting) => meeting.id === next.id ? previous : meeting);
+    return;
+  }
+  meetings = snapshot;
+  if (!next || previous?.id !== next.id) {
+    renderRoute();
+    return;
+  }
+  currentMeeting = next;
+  members = next.members;
+  updateNextMemberId();
+  const previousSlot = inspectedSlot;
+  if (!selectedMember()) selectedMemberId = null;
+  hasSearched ||= members.some((member) => member.slots.size > 0);
+  updateMeetingTitle();
+  renderMembers();
+  if (previousSlot && selectedMemberId === null && members.length) {
+    inspectedSlot = previousSlot;
+    renderCalendar();
+    renderSlotInspector();
+  }
+  renderResults();
+}
+
+async function refreshShared() {
+  if (refreshing || pendingWrites || drag) return;
+  refreshing = true;
+  const generation = writeGeneration;
+  try {
+    const snapshot = await SharedMeetingStore.list();
+    if (generation !== writeGeneration || pendingWrites || drag) return;
+    const recovered = !ready || syncFailed || Boolean(writeError);
+    ready = true;
+    syncFailed = false;
+    writeError = null;
+    applySharedSnapshot(snapshot, recovered);
+  } catch {
+    if (generation === writeGeneration && !pendingWrites) {
+      syncFailed = true;
+      if (!directory.hidden) renderLocalMeetings();
+    }
+  } finally {
+    refreshing = false;
+    updateSyncNotice();
+  }
+}
+
 function meetingNameExists(name, excludedMeeting = null) {
-  return meetings.some((meeting) => meeting !== excludedMeeting && meeting.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+  const key = name.normalize("NFC").toLowerCase();
+  return meetings.some((meeting) => meeting.id !== excludedMeeting?.id && meeting.name.normalize("NFC").toLowerCase() === key);
+}
+
+function uniqueMeetingName(baseName) {
+  let name = baseName;
+  for (let number = 2; meetingNameExists(name); number++) {
+    const suffix = ` ${number}`;
+    name = baseName.slice(0, 100 - suffix.length) + suffix;
+  }
+  return name;
 }
 
 function readMeetingName(input, error, excludedMeeting = null) {
@@ -466,12 +649,14 @@ function createMeeting(name, participants = []) {
   const id = window.crypto.randomUUID?.() ?? window.crypto.getRandomValues(new Uint32Array(4)).join("-");
   const meeting = { id, name, createdAt: Date.now(), members: participants };
   meetings.unshift(meeting);
-  persistMeeting(meeting);
+  const saved = persistMeeting(meeting);
   window.location.hash = meetingUrl(meeting);
+  return saved;
 }
 
 document.getElementById("meeting-create-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!canEdit()) return;
   const name = readMeetingName(meetingName, createError);
   if (!name) return;
   meetingName.value = "";
@@ -482,6 +667,7 @@ document.getElementById("meeting-create-form").addEventListener("submit", (event
 meetingName.addEventListener("input", () => setInputError(meetingName, createError));
 
 document.getElementById("rename-meeting").addEventListener("click", () => {
+  if (!canEdit()) return;
   renameInput.value = currentMeeting.name;
   setInputError(renameInput, renameError);
   renameDialog.showModal();
@@ -494,6 +680,7 @@ document.getElementById("cancel-rename").addEventListener("click", () => renameD
 
 document.getElementById("rename-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!canEdit() || !currentMeeting) return;
   const name = readMeetingName(renameInput, renameError, currentMeeting);
   if (!name) return;
   currentMeeting.name = name;
@@ -504,14 +691,25 @@ document.getElementById("rename-form").addEventListener("submit", (event) => {
 });
 
 document.getElementById("delete-meeting").addEventListener("click", () => {
+  if (!canEdit()) return;
   if (!window.confirm(`‘${currentMeeting.name}’ 회의와 그 일정 입력을 삭제할까요?`)) return;
-  if (!MeetingStore.remove(currentMeeting.id)) storageNotice.hidden = false;
+  if (sharedMode) {
+    const meeting = currentMeeting;
+    void queueWrite(() => SharedMeetingStore.remove(meeting.id, meeting.version ?? 0));
+  } else if (!MeetingStore.remove(currentMeeting.id)) {
+    storageNotice.hidden = false;
+  }
   meetings.splice(meetings.indexOf(currentMeeting), 1);
   window.location.hash = "#meetings";
 });
 
 document.getElementById("member-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!canEdit()) return;
+  if (sharedMode && members.length >= 64) {
+    setInputError(memberName, memberError, "공유 회의에는 팀원을 최대 64명까지 등록할 수 있어요.");
+    return;
+  }
   const name = memberName.value.trim();
   if (!name) {
     setInputError(memberName, memberError, "팀원 이름을 입력하세요.");
@@ -558,7 +756,7 @@ calendar.addEventListener("click", (event) => {
 });
 
 calendar.addEventListener("pointerdown", (event) => {
-  if (!event.isPrimary || event.button !== 0 || drag) return;
+  if (!event.isPrimary || event.button !== 0 || drag || !canEdit()) return;
   ignoreDragClick = false;
   if (event.pointerType === "touch") return;
 
@@ -606,9 +804,8 @@ for (const eventName of ["pointercancel", "lostpointercapture"]) {
 }
 
 demoButton.addEventListener("click", () => {
-  const baseName = "팀플 회의 예시";
-  let name = baseName;
-  for (let number = 2; meetingNameExists(name); number++) name = `${baseName} ${number}`;
+  if (!canEdit()) return;
+  const name = uniqueMeetingName("팀플 회의 예시");
   const participants = demoMembers.map(({ name, slots }, id) => ({ id, name, slots: new Set(slots) }));
   createMeeting(name, participants);
 });
@@ -621,3 +818,13 @@ findButton.addEventListener("click", () => {
 const calendarRows = buildCalendar();
 window.addEventListener("hashchange", () => renderRoute(true));
 renderRoute();
+if (sharedMode) {
+  void refreshShared();
+  window.setInterval(() => {
+    if (!document.hidden) void refreshShared();
+  }, 2000);
+  window.addEventListener("focus", () => void refreshShared());
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void refreshShared();
+  });
+}
