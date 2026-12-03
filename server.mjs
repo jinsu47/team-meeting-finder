@@ -5,6 +5,8 @@ import { isVersion, meetingIdPattern, openMeetingDatabase, readMeeting } from ".
 
 const trustCloudflare = process.env.TRUST_CLOUDFLARE === "1";
 const maxJsonBytes = 256 * 1024;
+const maxMeetingStreams = 128;
+const meetingHeartbeatMs = 15_000;
 const responseHeaders = {
   "Cache-Control": "no-store, max-age=0",
   "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
@@ -40,11 +42,17 @@ function shouldSendHsts(request) {
   return request.socket.encrypted || request.headers["x-forwarded-proto"] === "https" || !local;
 }
 
-function send(request, response, status, body = "", type = "text/plain; charset=utf-8", headers = {}) {
-  const payload = Buffer.isBuffer(body) ? body : Buffer.from(body);
+function writeHead(request, response, status, headers) {
   response.writeHead(status, {
     ...responseHeaders,
     ...(shouldSendHsts(request) ? { "Strict-Transport-Security": "max-age=31536000" } : {}),
+    ...headers,
+  });
+}
+
+function send(request, response, status, body = "", type = "text/plain; charset=utf-8", headers = {}) {
+  const payload = Buffer.isBuffer(body) ? body : Buffer.from(body);
+  writeHead(request, response, status, {
     ...(status === 204 ? {} : { "Content-Type": type, "Content-Length": payload.byteLength }),
     ...headers,
   });
@@ -94,8 +102,67 @@ function sendJson(request, response, status, body, headers) {
   send(request, response, status, JSON.stringify(body), "application/json; charset=utf-8", headers);
 }
 
-async function handleMeetings(request, response, pathname, meetings) {
+function createMeetingEvents() {
+  const streams = new Set();
+  let closed = false;
+
+  function write(response, message) {
+    if (response.destroyed || response.writableEnded) {
+      streams.delete(response);
+    } else if (!response.write(message)) {
+      // Slow clients can reconnect and fetch the current snapshot without an event backlog.
+      streams.delete(response);
+      response.destroy();
+    }
+  }
+
+  function broadcast(message) {
+    for (const response of streams) write(response, message);
+  }
+
+  const heartbeat = setInterval(() => broadcast(": heartbeat\n\n"), meetingHeartbeatMs);
+  heartbeat.unref();
+
+  return {
+    subscribe(request, response) {
+      if (!isSameOrigin(request)) {
+        sendJson(request, response, 403, { error: "forbidden_origin" });
+        return;
+      }
+      if (closed || streams.size >= maxMeetingStreams) {
+        sendJson(request, response, 503, { error: "stream_unavailable" }, { "Retry-After": "2" });
+        return;
+      }
+
+      writeHead(request, response, 200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-store, no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      });
+      streams.add(response);
+      const unsubscribe = () => streams.delete(response);
+      response.once("close", unsubscribe);
+      response.once("error", unsubscribe);
+      write(response, ": connected\nretry: 2000\n\n");
+    },
+    notify() {
+      broadcast("event: meetings\ndata: {}\n\n");
+    },
+    close() {
+      closed = true;
+      clearInterval(heartbeat);
+      for (const response of streams) response.end();
+      streams.clear();
+    },
+  };
+}
+
+async function handleMeetings(request, response, pathname, meetings, events) {
   const { method } = request;
+  if (pathname === "/api/meetings/events" && method === "GET") {
+    events.subscribe(request, response);
+    return;
+  }
   if (pathname === "/api/meetings") {
     if (method === "GET" || method === "HEAD") {
       sendJson(request, response, 200, { meetings: meetings.list() });
@@ -141,14 +208,17 @@ async function handleMeetings(request, response, pathname, meetings) {
   const outcome = method === "PUT" ? meetings.put(input) : meetings.remove(id, body.version);
   if (outcome.error) {
     sendJson(request, response, outcome.error === "not_found" ? 404 : 409, outcome);
-  } else if (method === "PUT") {
+    return;
+  }
+  if (method === "PUT") {
     sendJson(request, response, 200, outcome);
   } else {
     send(request, response, 204);
   }
+  events.notify();
 }
 
-async function handle(request, response, files, meetings) {
+async function handle(request, response, files, meetings, events) {
   const url = new URL(request.url, "http://local");
   const readOnly = request.method === "GET" || request.method === "HEAD";
 
@@ -166,7 +236,7 @@ async function handle(request, response, files, meetings) {
   }
 
   if (url.pathname === "/api/meetings" || url.pathname.startsWith("/api/meetings/")) {
-    await handleMeetings(request, response, url.pathname, meetings);
+    await handleMeetings(request, response, url.pathname, meetings, events);
     return;
   }
   if (!readOnly) {
@@ -193,9 +263,10 @@ async function handle(request, response, files, meetings) {
 try {
   const files = loadPages();
   const meetings = openMeetingDatabase();
+  const events = createMeetingEvents();
   const http = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (request, response) => {
     try {
-      await handle(request, response, files, meetings);
+      await handle(request, response, files, meetings, events);
     } catch (error) {
       if (response.writableEnded || response.destroyed) return;
       if (response.headersSent) response.end();
@@ -211,8 +282,16 @@ try {
   http.listen(Number(process.env.PORT ?? 8080), process.env.HOST ?? "127.0.0.1", () => {
     console.log(`HTTP 서버가 포트 ${http.address().port}에서 실행 중입니다.`);
   });
-  http.once("close", () => meetings.close());
-  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => http.close());
+  http.once("close", () => {
+    events.close();
+    meetings.close();
+  });
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.once(signal, () => {
+      events.close();
+      http.close();
+    });
+  }
 } catch {
   console.error("앱 파일이나 회의 데이터베이스를 열지 못했습니다.");
   process.exitCode = 1;

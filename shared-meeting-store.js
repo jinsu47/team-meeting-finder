@@ -26,6 +26,12 @@ const SharedMeetingStore = (() => {
   }
 
   return {
+    watch(onChange) {
+      if (typeof EventSource !== "function") return null;
+      const events = new EventSource(`${endpoint}/events`);
+      for (const event of ["open", "meetings", "error"]) events.addEventListener(event, onChange);
+      return events;
+    },
     async list() {
       const data = await request(endpoint, "GET");
       return data.meetings.map(parse);

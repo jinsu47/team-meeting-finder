@@ -306,7 +306,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, .calendar-scroll:foc
   padding: 8px 0;
   border-top: 1px solid var(--border);
 }
-.local-meetings li span { flex: 1; overflow-wrap: anywhere; }
+.local-meetings li a { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; text-underline-offset: 3px; }
 
 .meeting-back {
   display: inline-flex;
