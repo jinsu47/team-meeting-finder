@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="여러 팀플 회의를 만들고 회의별 팀원과 가능 시간을 관리하세요.">
+    <title>팀플 회의 관리 · 모두의 시간</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="scheduler.js" defer></script>
+    <script src="meeting-store.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="shell header-content">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true"><img class="calendar-icon" src="assets/calendar.svg" alt=""></span>
+          <span>모두의 시간</span>
+        </div>
+        <div class="header-actions">
+          <button class="button button-secondary" id="load-demo" type="button">예시 회의 만들기</button>
+          <!-- hosted-logout -->
+        </div>
+      </div>
+    </header>
+
+    <main class="shell">
+      <p class="storage-notice" id="storage-notice" role="status" hidden>이 브라우저에서 변경을 저장하지 못했어요. 현재 페이지에서는 계속 편집할 수 있어요.</p>
+
+      <section class="meeting-directory" id="meeting-directory" aria-labelledby="directory-title">
+        <div class="intro directory-intro">
+          <div>
+            <h1 id="directory-title" tabindex="-1">팀플 회의 관리</h1>
+            <p>회의마다 팀원을 등록하고, 함께 만날 시간을 정하세요.</p>
+          </div>
+
+          <section class="meeting-create panel" aria-labelledby="create-title">
+            <h2 id="create-title">새 회의</h2>
+            <form class="meeting-create-form" id="meeting-create-form">
+              <label class="sr-only" for="meeting-name">회의 이름</label>
+              <input class="meeting-name-input" id="meeting-name" type="text" placeholder="회의 이름 입력" autocomplete="off" required aria-describedby="meeting-create-error">
+              <button class="button button-primary" type="submit">회의 만들기</button>
+            </form>
+            <p class="form-error" id="meeting-create-error" role="status" hidden></p>
+          </section>
+        </div>
+
+        <section class="meeting-section" aria-labelledby="meetings-title">
+          <div class="meeting-section-heading">
+            <h2 id="meetings-title">회의 목록</h2>
+            <span class="meeting-count" id="meeting-count">0개</span>
+          </div>
+          <p class="meeting-empty panel" id="meeting-empty">회의를 만들면 이곳에 회의 카드가 표시돼요.</p>
+          <ul class="meeting-list" id="meeting-list" aria-label="회의 목록"></ul>
+        </section>
+      </section>
+
+      <section id="meeting-detail" aria-labelledby="meeting-title" hidden>
+        <a class="meeting-back" href="#meetings">회의 목록</a>
+        <div class="intro meeting-intro">
+          <div>
+            <h1 id="meeting-title" tabindex="-1"></h1>
+            <p>팀원들의 가능 시간을 확인하고 회의 후보를 찾아보세요.</p>
+          </div>
+          <div class="meeting-actions">
+            <button class="button button-secondary" id="rename-meeting" type="button">이름 변경</button>
+            <button class="button button-danger" id="delete-meeting" type="button">회의 삭제</button>
+          </div>
+        </div>
+
+        <div class="workspace">
+        <section class="panel team-panel" aria-labelledby="team-title">
+          <div class="team-heading">
+            <h2 id="team-title">팀원</h2>
+            <span class="team-count" id="team-count">0명</span>
+          </div>
+          <button class="team-overview" id="team-overview" type="button" aria-pressed="true">전체 가능 시간</button>
+          <ul class="member-list" id="members" aria-label="팀원 목록"></ul>
+          <form id="member-form" class="member-form">
+            <label class="sr-only" for="member-name">팀원 이름</label>
+            <input id="member-name" type="text" placeholder="팀원 이름" autocomplete="off" required aria-describedby="member-error">
+            <button class="button button-add" type="submit" aria-label="팀원 추가">추가</button>
+          </form>
+          <p id="member-error" class="form-error" role="status" hidden></p>
+        </section>
+
+        <section class="panel calendar-panel" aria-labelledby="calendar-title">
+          <div class="calendar-heading">
+            <div>
+              <h2 id="calendar-title">시간표</h2>
+              <p class="panel-note" id="calendar-note">팀원을 추가하면 시간대를 선택할 수 있어요.</p>
+            </div>
+            <span class="calendar-range">09:00–22:00 · 30분 단위</span>
+          </div>
+          <div class="calendar-scroll" id="calendar-scroll" role="region" aria-label="주간 시간표 스크롤 영역" tabindex="0">
+            <table class="calendar" id="calendar" aria-label="요일별 30분 시간표"></table>
+          </div>
+          <div class="calendar-footer">
+            <span id="calendar-help">시간을 선택하면 참석 가능한 팀원을 볼 수 있어요.</span>
+          </div>
+          <div class="slot-inspector" id="slot-inspector" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="panel results-panel" aria-labelledby="results-title">
+          <div class="results-heading">
+            <h2 id="results-title">회의 후보</h2>
+            <button class="button button-primary" id="find-meeting" type="button" disabled>회의 시간 찾기</button>
+          </div>
+          <div id="results" aria-live="polite" aria-atomic="true">
+            <p class="result-empty">가능 시간을 입력하면 여기서 회의 후보를 확인할 수 있어요.</p>
+          </div>
+        </section>
+        </div>
+      </section>
+
+      <dialog class="rename-dialog" id="rename-dialog" aria-labelledby="rename-title">
+        <form id="rename-form">
+          <h2 id="rename-title">회의 이름 변경</h2>
+          <label class="sr-only" for="rename-input">새 회의 이름</label>
+          <input class="meeting-name-input" id="rename-input" type="text" autocomplete="off" required aria-describedby="rename-error">
+          <p class="form-error" id="rename-error" role="status" hidden></p>
+          <div class="dialog-actions">
+            <button class="button button-secondary" id="cancel-rename" type="button">취소</button>
+            <button class="button button-primary" type="submit">저장</button>
+          </div>
+        </form>
+      </dialog>
+      <p class="sr-only" id="app-status" role="status"></p>
+    </main>
+  </body>
+</html>

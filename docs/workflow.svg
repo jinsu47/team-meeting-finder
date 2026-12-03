@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 709" role="img" aria-labelledby="title description">
+  <title id="title">팀플 회의 시간 찾기 시스템 처리 흐름도</title>
+  <desc id="description">목록에서 회의를 선택하거나 새 회의를 만든다. 해당 회의의 팀원을 등록하고 가능 시간을 입력한 뒤 시간대별 참석 인원을 센다. 참석 가능한 시간대가 없으면 안내한다. 전원 참석이 가능한 시간대는 모두 표시하고, 전원 참석이 어려우면 최다 참석 후보와 참석이 어려운 팀원을 표시한다.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 9 5 1 9Z" fill="#516762"/>
+    </marker>
+  </defs>
+  <rect width="880" height="709" rx="20" fill="#f5f8f7"/>
+
+  <g fill="#152c29" font-family="Malgun Gothic, Apple SD Gothic Neo, sans-serif" text-anchor="middle">
+    <text x="440" y="38" font-size="24" font-weight="700">팀플 회의 시간 찾기</text>
+
+    <g fill="none" stroke="#516762" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow)">
+      <path d="M440 108V130"/>
+      <path d="M440 182V204"/>
+      <path d="M440 256V278"/>
+      <path d="M440 330V350"/>
+      <path d="M440 436V484"/>
+      <path d="M610 393H749V424"/>
+      <path d="M270 527H200V626"/>
+      <path d="M610 527H660V626"/>
+    </g>
+
+    <g fill="#fff" stroke="#b2c4c0" stroke-width="1.5">
+      <rect x="266" y="56" width="348" height="52" rx="10"/>
+      <rect x="266" y="130" width="348" height="52" rx="10"/>
+      <rect x="266" y="204" width="348" height="52" rx="10"/>
+      <rect x="266" y="278" width="348" height="52" rx="10"/>
+    </g>
+    <g font-size="18" font-weight="700">
+      <text x="440" y="89">회의 선택 또는 새 회의 만들기</text>
+      <text x="440" y="163">선택한 회의에 팀원 등록</text>
+      <text x="440" y="237">회의에 팀원별 가능 시간 저장</text>
+      <text x="440" y="311">시간대별 참석 가능 인원 집계</text>
+    </g>
+
+    <g fill="#e4f2ef" stroke="#3e746a" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M440 350 610 393 440 436 270 393Z"/>
+      <path d="M440 484 610 527 440 570 270 527Z"/>
+    </g>
+    <g font-size="17" font-weight="700">
+      <text x="440" y="386">1명 이상 참석 가능한</text>
+      <text x="440" y="408">시간대가 있나요?</text>
+      <text x="440" y="520">전원 참석 가능한</text>
+      <text x="440" y="542">시간대가 있나요?</text>
+    </g>
+    <g fill="#405752" font-size="15" font-weight="700">
+      <text x="463" y="464">예</text>
+      <text x="694" y="383">아니요</text>
+      <text x="235" y="515">아니요</text>
+      <text x="634" y="515">예</text>
+    </g>
+
+    <rect x="648" y="424" width="202" height="66" rx="12" fill="#fff" stroke="#b2c4c0" stroke-width="1.5"/>
+    <rect x="45" y="626" width="310" height="58" rx="12" fill="#fff" stroke="#b2c4c0" stroke-width="1.5"/>
+    <rect x="505" y="626" width="310" height="58" rx="12" fill="#d8eee7" stroke="#3e746a" stroke-width="1.5"/>
+    <g font-size="17" font-weight="700">
+      <text x="749" y="452">참석 가능한</text>
+      <text x="749" y="473">시간 없음 표시</text>
+      <text x="200" y="652">최다 참석 후보와</text>
+      <text x="200" y="673">참석이 어려운 팀원 표시</text>
+      <text x="660" y="662">전원 참석 가능 시간대 모두 표시</text>
+    </g>
+  </g>
+</svg>
