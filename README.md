@@ -13,9 +13,13 @@
 
 ### 빠른 시연
 
-1. GitHub 저장소에서 Code를 누르고 Download ZIP을 선택한 뒤 압축을 푼다.
-2. 압축을 푼 폴더에서 index.html을 브라우저로 열면 회의 목록이 바로 표시된다.
-3. 예시 회의 만들기를 누른다. 팀원 4명의 일정이 입력된 회의가 열리고, 목요일 18:30–19:00에 4명 모두 참석할 수 있다는 결과가 표시된다.
+1. [공개 시연 웹앱](https://cloudctf.uk/)을 열면 회의 목록이 바로 표시된다.
+2. 예시 회의 만들기를 누른다. 팀원 4명의 일정이 입력된 회의가 열리고, 목요일 18:30–19:00에 4명 모두 참석할 수 있다는 결과가 표시된다.
+
+### 내 컴퓨터에서 실행
+
+1. [소스 코드 ZIP](https://github.com/jinsu47/team-meeting-finder/archive/refs/heads/main.zip)을 내려받아 압축을 푼다.
+2. 압축을 푼 폴더에서 index.html을 브라우저로 연다. 로컬에서도 예시 회의 만들기로 같은 시연을 진행할 수 있다.
 
 ### 새 회의의 시간 정하기
 
@@ -25,37 +29,6 @@
 4. 회의 시간 찾기를 누르면 전원 참석이 가능한 시간대가 표시된다. 전원 참석이 어려우면 가장 많은 인원이 참석할 수 있는 시간대를 보여준다. 가능 시간이 한 칸도 없으면 후보가 없다고 표시된다.
 
 다른 회의를 열려면 회의 목록으로 돌아간다. 브라우저에서 로컬 저장이 허용된 경우 같은 브라우저에서 저장한 회의를 다시 열 수 있다.
-
-## Docker로 실행
-
-Docker와 Compose가 설치된 환경에서 프로젝트 폴더를 열고 아래 명령을 실행한다.
-
-```text
-docker compose up -d --build
-```
-
-[로컬 웹앱](http://127.0.0.1:8780)을 열면 회의 목록이 바로 표시된다. 호스트 포트를 변경하려면 `MEETING_PORT` 환경 변수를 사용한다.
-
-## Cloudflare로 접속
-
-### 임시 공개 주소
-
-```text
-docker compose --profile quick up -d --build
-docker compose logs tunnel-quick
-```
-
-로그에 나타난 trycloudflare.com 주소를 브라우저로 연다. 임시 주소는 터널이 실행 중일 때 유효하며, 터널을 새로 시작하면 주소가 바뀔 수 있다. [Cloudflare Quick Tunnels 문서](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-
-### 고정 도메인
-
-Cloudflare에 연결한 도메인이 있다면 대시보드의 **Networking → Tunnels**에서 원격 관리 터널을 만든다. 공개 호스트 이름의 서비스 유형은 **HTTP**, 대상은 `app:8080`으로 설정한다. 터널 토큰을 `private/cloudflare-token.txt`에 한 줄로 저장한다. `private/`은 Git과 Docker 이미지에서 제외한다. [Cloudflare Tunnel 설정 문서](https://developers.cloudflare.com/tunnel/get-started/)
-
-```text
-docker compose -f compose.yaml -f compose.cloudflare.yaml up -d --build
-```
-
-Docker 앱과 터널 컨테이너가 실행 중이면 공개 주소에서 회의 목록이 바로 열린다. 회의 데이터는 접속 주소별로 각 브라우저에 저장되므로, 로컬 파일과 공개 주소에서 처음 열리는 회의 목록은 각각 별개다.
 
 ## 시스템 처리 흐름도
 
@@ -108,3 +81,34 @@ Docker 앱과 터널 컨테이너가 실행 중이면 공개 주소에서 회의
 ## AI 도구 활용
 
 OpenAI의 ChatGPT(Codex)를 활용해 화면과 집계 로직을 구현하고, 확인할 테스트 사례와 문서를 정리했다.
+
+## Docker로 실행
+
+Docker와 Compose가 설치된 환경에서 프로젝트 폴더를 열고 아래 명령을 실행한다.
+
+```text
+docker compose up -d --build
+```
+
+[로컬 웹앱](http://127.0.0.1:8780)을 열면 회의 목록이 바로 표시된다. 호스트 포트를 변경하려면 `MEETING_PORT` 환경 변수를 사용한다.
+
+## Cloudflare로 접속
+
+### 임시 공개 주소
+
+```text
+docker compose --profile quick up -d --build
+docker compose logs tunnel-quick
+```
+
+로그에 나타난 trycloudflare.com 주소를 브라우저로 연다. 임시 주소는 터널이 실행 중일 때 유효하며, 터널을 새로 시작하면 주소가 바뀔 수 있다. [Cloudflare Quick Tunnels 문서](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+
+### 고정 도메인
+
+Cloudflare에 연결한 도메인이 있다면 대시보드의 **Networking → Tunnels**에서 원격 관리 터널을 만든다. 공개 호스트 이름의 서비스 유형은 **HTTP**, 대상은 `app:8080`으로 설정한다. 터널 토큰을 `private/cloudflare-token.txt`에 한 줄로 저장한다. `private/`은 Git과 Docker 이미지에서 제외한다. [Cloudflare Tunnel 설정 문서](https://developers.cloudflare.com/tunnel/get-started/)
+
+```text
+docker compose -f compose.yaml -f compose.cloudflare.yaml up -d --build
+```
+
+Docker 앱과 터널 컨테이너가 실행 중이면 공개 주소에서 회의 목록이 바로 열린다. 회의 데이터는 접속 주소별로 각 브라우저에 저장되므로, 로컬 파일과 공개 주소에서 처음 열리는 회의 목록은 각각 별개다.
